@@ -10,14 +10,14 @@
       --primary:#2563eb; --primary-dark:#1d4ed8; --bg:#f3f6fb; --text:#172033; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --err:#b91c1c;
 
       /* مقاس الاستيكر: عدّل من هنا بس */
-      --label-w: 50mm;
+      --label-w: 35mm;
       --label-h: 24mm;
       --qr-size: 14mm;
       --id-font: 9pt;
-      --text-w: 42mm;   /* عرض صورة النص (42 مم = 336 نقطة على 203dpi) */
+      --text-w: 31mm;   /* عرض صورة النص (31 مم = 248 نقطة على 203dpi) */
       --text-h: 7mm;    /* ارتفاع صورة النص: سطرين (7 مم = 56 نقطة على 203dpi) */
-      --shift-up: 0.5mm; /* ارفع المحتوى لفوق: زوّدها لو عايز أكتر (كل ما تقلّلها الـ QR بينزل لتحت) */
-      --shift-x: 2mm;   /* إزاحة المحتوى لليسار: زوّدها لو لسه مزاح يمين، وقلّلها (أو 0) لو زودت */
+      --shift-up: 0mm; /* ارفع المحتوى لفوق: زوّدها لو عايز أكتر */
+      --shift-x: 0mm;   /* إزاحة المحتوى لليسار: زوّدها لو لسه مزاح يمين */
     }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
@@ -51,14 +51,14 @@
     .code-text .n { font-size:12px; color:var(--muted); overflow-wrap:anywhere; line-height:1.5; }
     input[type=checkbox] { width:18px; height:18px; flex-shrink:0; cursor:pointer; }
 
-    /* الاستيكرات: تظهر عند الطباعة فقط. المقاس من المتغيرات فوق (50 × 25 مم) */
+    /* الاستيكرات: تظهر عند الطباعة فقط. المقاس من المتغيرات فوق (35 × 25 مم) */
     #labels { display:none; }
     .label { width:var(--label-w); height:var(--label-h); overflow:hidden; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5mm calc(1mm + var(--shift-x) * 2) calc(0.5mm + var(--shift-up) * 2) 1mm; gap:0.3mm; text-align:center; break-inside:avoid; page-break-inside:avoid; }
     .qr { display:block; width:var(--qr-size); height:var(--qr-size); flex:0 0 var(--qr-size); object-fit:contain; }
     .code-img { display:block; width:var(--text-w); height:var(--text-h); flex:0 0 var(--text-h); image-rendering:pixelated; image-rendering:crisp-edges; }
     .product-id { width:100%; max-height:5mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; letter-spacing:0.4mm; line-height:1.1; overflow-wrap:anywhere; }
 
-    @page { size: 50mm 25mm; margin: 0; }
+    @page { size: 35mm 25mm; margin: 0; }
 
     @media print {
       html, body { display:block !important; width:var(--label-w) !important; min-width:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
@@ -421,19 +421,19 @@
    *
    * الشكل (سطرين، الاتنين متوسّطين):
    *    اسم المنتج      (خط أكبر)
-   *    كود المنتج      (خط أصغر)
+   *    كود المنتج      (بنفس حجم الاسم)
    * - الاسم بياخد العرض كله، وبيصغر لحد ما يتساع.
    * - لو الاسم طويل جدًا حتى بأصغر خط، بيتقص بـ "…" (الكود بيفضل كامل دايمًا).
    * - لو مفيش اسم: الكود لوحده في سطر واحد بخطه الكبير.
    */
   const PRINTER_DPI = 203;
-  const TEXT_W_MM = 42;
+  const TEXT_W_MM = 31;
   const TEXT_H_MM = 7;
 
   const FONT_FAMILY = 'Arial, Tahoma, Helvetica, sans-serif';
   const NAME_START_PX = 24;      // أكبر خط للاسم (بالنقط)
   const NAME_MIN_PX = 12;        // أصغر خط للاسم قبل ما نبدأ نقص الاسم
-  const NAME_TO_CODE_RATIO = 0.72; // خط الكود = خط الاسم × النسبة دي
+  const NAME_TO_CODE_RATIO = 1.0;  // خط الكود = خط الاسم × النسبة دي (1.0 = نفس الحجم)
   const CODE_MIN_PX = 10;        // أصغر خط للكود (لو الكود طويل)
   const LINE_GAP_PX = 5;         // المسافة بين سطر الاسم وسطر الكود
   const CODE_ONLY_START_PX = 26; // خط الكود لو مفيش اسم
@@ -443,7 +443,7 @@
 
   function makeTextDataUrl(name, code) {
     const dots = PRINTER_DPI / 25.4;
-    const w = Math.round(TEXT_W_MM * dots);   // 336
+    const w = Math.round(TEXT_W_MM * dots);   // 248
     const h = Math.round(TEXT_H_MM * dots);   // 56
     const maxW = w - SIDE_PAD_PX * 2;
 
@@ -501,7 +501,7 @@
         }
       }
 
-      // سطر الكود: أصغر من الاسم، ويصغر أكتر لو الكود طويل.
+      // سطر الكود: بنسبة من خط الاسم، ويصغر لو الكود طويل.
       let codePx = Math.round(namePx * NAME_TO_CODE_RATIO);
       while (codePx > CODE_MIN_PX && widthOf(code, codePx, 1.5) > maxW) codePx--;
 

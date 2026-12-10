@@ -12,11 +12,12 @@
       /* مقاس الاستيكر: عدّل من هنا بس */
       --label-w: 35mm;
       --label-h: 24mm;
-      --qr-size: 13mm;
+      --qr-size: 12mm;
       --id-font: 11pt;
-      --text-w: 27mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
+      --text-w: 23mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
       --text-h: 9mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
-      --nudge-left: 4mm;   /* ترحيل المحتوى ناحية الشمال: زوّدها لو لسه مزاح يمين */
+      --nudge-left: 6mm;   /* زوّدها لو مزاح يمين */
+      --nudge-down: 1mm;   /* زوّدها لو لازق فوق */
     }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
@@ -56,7 +57,7 @@
     .qr { display:block; width:var(--qr-size); height:var(--qr-size); flex:0 0 var(--qr-size); object-fit:contain; }
     .code-img { display:block; width:var(--text-w); height:var(--text-h); flex:0 0 var(--text-h); image-rendering:pixelated; image-rendering:crisp-edges; }
     .product-id { width:var(--text-w); max-height:9mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; line-height:1.1; overflow-wrap:anywhere; }
-    .qr, .code-img, .product-id { position:relative; left:calc(-1 * var(--nudge-left)); }
+    .qr, .code-img, .product-id { position:relative; left:calc(-1 * var(--nudge-left)); top:var(--nudge-down); }
 
     @page { size: 35mm 25mm; margin: 0; }
 
@@ -404,7 +405,7 @@
   /* ---------------- صورة النص (اسم + كود) ---------------- */
 
   const PRINTER_DPI = 203;
-  const TEXT_W_MM = 27;
+  const TEXT_W_MM = 23;
   const TEXT_H_MM = 9;
 
   const NAME_MAX_PX = 22;   // حجم الاسم

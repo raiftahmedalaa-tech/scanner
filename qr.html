@@ -16,8 +16,8 @@
       --id-font: 11pt;
       --text-w: 25mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
       --text-h: 10mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
-      --nudge-left: 15mm;   /* بيتغير من الخانة اللي في الصفحة */
-      --nudge-down: 2mm;   /* زوّدها لو لازق فوق */
+      --nudge-left: 15mm;   /* ثابت */
+      --nudge-down: 2mm;    /* ثابت */
     }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
@@ -100,11 +100,6 @@
     </div>
 
     <div id="codesList" class="codes"></div>
-
-    <div style="display:flex; gap:12px; margin-bottom:14px; font-size:13px; font-weight:700;">
-    <label style="flex:1">تحريك ناحية الشمال (مم)<input id="moveLeft" type="number" step="0.5" value="15" style="width:100%; padding:10px; font-size:16px;"></label>
-    <label style="flex:1">تحريك لتحت (مم)<input id="moveDown" type="number" step="0.5" value="2" style="width:100%; padding:10px; font-size:16px;"></label>
-    </div>
 
     <div id="printMessage" class="message hidden" role="status" aria-live="polite"></div>
 
@@ -378,28 +373,6 @@
   });
 
   $('codesList').addEventListener('change', updateSelection);
-
-  /* ---------------- ضبط مكان الطباعة (بيتحفظ في المتصفح) ---------------- */
-
-  [['moveLeft', '--nudge-left'], ['moveDown', '--nudge-down']].forEach(function(pair) {
-    const input = $(pair[0]);
-
-    function apply() {
-      document.documentElement.style.setProperty(pair[1], (Number(input.value) || 0) + 'mm');
-    }
-
-    try {
-      const saved = localStorage.getItem(pair[0]);
-      if (saved !== null) input.value = saved;
-    } catch (error) {}
-
-    apply();
-
-    input.addEventListener('input', function() {
-      apply();
-      try { localStorage.setItem(pair[0], input.value); } catch (error) {}
-    });
-  });
 
   /* ---------------- توليد الـ QR محليًا ---------------- */
 

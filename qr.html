@@ -409,8 +409,8 @@
   const TEXT_H_MM = 9;
 
   const NAME_MAX_PX = 22;   // حجم الاسم
-  const NAME_MIN_PX = 19;
-  const CODE_MAX_PX = 32;   // حجم الكود: كبّره أو صغّره من هنا
+  const NAME_MIN_PX = 16;
+  const CODE_MAX_PX = 26;   // حجم الكود: كبّره أو صغّره من هنا
   const CODE_MIN_PX = 14;
   const LINE_GAP_PX = 5;
   const CAP_HEIGHT = 0.72;
@@ -436,29 +436,11 @@
       return ctx.measureText(text).width;
     }
 
-    function trimToFit(text, px) {
-      if (widthOf(text, px) <= maxW) return text;
-      const chars = Array.from(text);
-      while (chars.length > 1 && widthOf(chars.join('').trim() + '\u2026', px) > maxW) chars.pop();
-      return chars.join('').trim() + '\u2026';
-    }
-
     let namePx = NAME_MAX_PX;
     while (namePx > NAME_MIN_PX && widthOf(name, namePx) > maxW) namePx--;
 
-    let nameLines = name ? [name] : [];
-
-    if (name && widthOf(name, namePx) > maxW) {
-      // الاسم طويل: نقسمه سطرين على حدود الكلمات
-      const words = name.split(' ');
-      let first = words.shift();
-      while (words.length && widthOf(first + ' ' + words[0], namePx) <= maxW) {
-        first += ' ' + words.shift();
-      }
-      nameLines = [first, words.join(' ')]
-        .filter(Boolean)
-        .map(function(line) { return trimToFit(line, namePx); });
-    }
+    // الاسم دايمًا سطر واحد وكامل: يصغر، ولو لسه طويل يتضغط بالعرض
+    const nameLines = name ? [name] : [];
 
     let codePx = CODE_MAX_PX;
     while (codePx > CODE_MIN_PX && widthOf(code, codePx) > maxW) codePx--;
@@ -480,7 +462,7 @@
     lines.forEach(function(l) {
       y += Math.round(l.px * CAP_HEIGHT);
       setFont(l.px);
-      ctx.fillText(l.text, w / 2, y);
+      ctx.fillText(l.text, w / 2, y, maxW);
       y += LINE_GAP_PX;
     });
 

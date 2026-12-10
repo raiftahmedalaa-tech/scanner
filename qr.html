@@ -16,8 +16,8 @@
       --id-font: 11pt;
       --text-w: 25mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
       --text-h: 10mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
-      --nudge-left: 5mm;   /* بيتغير من الخانة اللي في الصفحة */
-      --nudge-down: 1mm;   /* زوّدها لو لازق فوق */
+      --nudge-left: 15mm;   /* بيتغير من الخانة اللي في الصفحة */
+      --nudge-down: 2mm;   /* زوّدها لو لازق فوق */
     }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
@@ -432,8 +432,8 @@
   /* ---------------- صورة النص (اسم + كود) ---------------- */
 
   const PRINTER_DPI = 203;
-  const TEXT_W_MM = 23;
-  const TEXT_H_MM = 8;
+  const TEXT_W_MM = 25;
+  const TEXT_H_MM = 10;
 
   const NAME_MAX_PX = 22;   // حجم الاسم
   const NAME_MIN_PX = 16;

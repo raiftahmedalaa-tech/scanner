@@ -15,8 +15,8 @@
       --qr-size: 14mm;
       --id-font: 9pt;
       --text-w: 42mm;   /* عرض صورة النص (42 مم = 336 نقطة على 203dpi) */
-      --text-h: 4.5mm;  /* ارتفاع صورة النص (4.5 مم = 36 نقطة) */
-      --shift-up: 2mm; /* ارفع المحتوى لفوق: زوّدها لو عايز أكتر */
+      --text-h: 7mm;    /* ارتفاع صورة النص: سطرين (7 مم = 56 نقطة على 203dpi) */
+      --shift-up: 0.5mm; /* ارفع المحتوى لفوق: زوّدها لو عايز أكتر (كل ما تقلّلها الـ QR بينزل لتحت) */
       --shift-x: 2mm;   /* إزاحة المحتوى لليسار: زوّدها لو لسه مزاح يمين، وقلّلها (أو 0) لو زودت */
     }
     * { box-sizing: border-box; }
@@ -416,31 +416,35 @@
   }
 
   /**
-   * يرسم سطر النص على الاستيكر كصورة أبيض/أسود بدقة الطابعة (203dpi) بالظبط،
+   * يرسم النص اللي تحت الـ QR كصورة أبيض/أسود بدقة الطابعة (203dpi) بالظبط،
    * فيتطبع بنفس النقط من غير ما الـ driver يعيد رسم الخط ويقطّعه.
    *
-   * الشكل:  اسم المنتج (كود المنتج)
-   * - اسم المنتج بخط أكبر، والكود بخط أصغر (النسبة ثابتة NAME_TO_CODE_RATIO).
-   * - الخطين بيصغروا مع بعض بنفس النسبة لحد ما السطر يتساع في العرض.
+   * الشكل (سطرين، الاتنين متوسّطين):
+   *    اسم المنتج      (خط أكبر)
+   *    كود المنتج      (خط أصغر)
+   * - الاسم بياخد العرض كله، وبيصغر لحد ما يتساع.
    * - لو الاسم طويل جدًا حتى بأصغر خط، بيتقص بـ "…" (الكود بيفضل كامل دايمًا).
-   * - لو مفيش اسم: الكود لوحده بخطه الكبير الأصلي.
+   * - لو مفيش اسم: الكود لوحده في سطر واحد بخطه الكبير.
    */
   const PRINTER_DPI = 203;
   const TEXT_W_MM = 42;
-  const TEXT_H_MM = 4.5;
+  const TEXT_H_MM = 7;
 
   const FONT_FAMILY = 'Arial, Tahoma, Helvetica, sans-serif';
-  const NAME_START_PX = 22;      // أكبر خط للاسم (بالنقط)
+  const NAME_START_PX = 24;      // أكبر خط للاسم (بالنقط)
   const NAME_MIN_PX = 12;        // أصغر خط للاسم قبل ما نبدأ نقص الاسم
   const NAME_TO_CODE_RATIO = 0.72; // خط الكود = خط الاسم × النسبة دي
+  const CODE_MIN_PX = 10;        // أصغر خط للكود (لو الكود طويل)
+  const LINE_GAP_PX = 5;         // المسافة بين سطر الاسم وسطر الكود
   const CODE_ONLY_START_PX = 26; // خط الكود لو مفيش اسم
   const CODE_ONLY_MIN_PX = 12;
   const SIDE_PAD_PX = 3;
+  const CAP_HEIGHT = 0.72;       // ارتفاع الحروف الكبيرة بالنسبة لحجم الخط
 
   function makeTextDataUrl(name, code) {
     const dots = PRINTER_DPI / 25.4;
     const w = Math.round(TEXT_W_MM * dots);   // 336
-    const h = Math.round(TEXT_H_MM * dots);   // 36
+    const h = Math.round(TEXT_H_MM * dots);   // 56
     const maxW = w - SIDE_PAD_PX * 2;
 
     const canvas = document.createElement('canvas');
@@ -466,71 +470,59 @@
       return ctx.measureText(text).width;
     }
 
-    let namePx, codePx, nameText, codeText, gap;
+    function centerX(textWidth) {
+      return Math.max(SIDE_PAD_PX, Math.round((w - textWidth) / 2));
+    }
 
     if (!name) {
-      // الكود لوحده: نفس السلوك القديم (أكبر خط يناسب العرض).
-      nameText = '';
-      codeText = code;
-      gap = 0;
-      codePx = CODE_ONLY_START_PX;
-      namePx = codePx;
+      // الكود لوحده: سطر واحد بأكبر خط يناسب العرض، في منتصف الصورة.
+      let codePx = CODE_ONLY_START_PX;
+      while (codePx > CODE_ONLY_MIN_PX && widthOf(code, codePx, 2) > maxW) codePx--;
 
-      while (codePx > CODE_ONLY_MIN_PX && widthOf(codeText, codePx, 2) > maxW) codePx--;
-      namePx = codePx;
+      const codeW = widthOf(code, codePx, 2);
+      const baseline = Math.round(h / 2 + codePx * 0.35);
+
+      setFont(codePx, 2);
+      ctx.fillText(code, centerX(codeW), baseline);
     } else {
-      nameText = name;
-      codeText = '(' + code + ')';
+      // سطر الاسم: نصغّر الخط لحد ما يتساع، ولو لسه طويل نقصه بـ "…".
+      let namePx = NAME_START_PX;
+      while (namePx > NAME_MIN_PX && widthOf(name, namePx, 1) > maxW) namePx--;
 
-      namePx = NAME_START_PX;
-      codePx = Math.round(namePx * NAME_TO_CODE_RATIO);
+      let nameText = name;
 
-      // المسافة بين الاسم والكود بحجم مسافة بخط الكود.
-      const totalWidth = function() {
-        return widthOf(nameText, namePx, 1) + Math.round(codePx * 0.45) + widthOf(codeText, codePx, 1.5);
-      };
-
-      while (namePx > NAME_MIN_PX) {
-        codePx = Math.round(namePx * NAME_TO_CODE_RATIO);
-        if (totalWidth() <= maxW) break;
-        namePx--;
-      }
-
-      codePx = Math.round(namePx * NAME_TO_CODE_RATIO);
-
-      // لسه مش متساع بأصغر خط: نقص الاسم بـ "…".
-      if (totalWidth() > maxW) {
-        let chars = Array.from(nameText);
+      if (widthOf(nameText, namePx, 1) > maxW) {
+        const chars = Array.from(name);
 
         while (chars.length > 1) {
           chars.pop();
           nameText = chars.join('').trim() + '\u2026';
-          if (totalWidth() <= maxW) break;
+          if (widthOf(nameText, namePx, 1) <= maxW) break;
         }
       }
 
-      gap = Math.round(codePx * 0.45);
+      // سطر الكود: أصغر من الاسم، ويصغر أكتر لو الكود طويل.
+      let codePx = Math.round(namePx * NAME_TO_CODE_RATIO);
+      while (codePx > CODE_MIN_PX && widthOf(code, codePx, 1.5) > maxW) codePx--;
+
+      const nameW = widthOf(nameText, namePx, 1);
+      const codeW = widthOf(code, codePx, 1.5);
+
+      // نوسّط الكتلة (سطرين) رأسيًا.
+      const nameCap = Math.round(namePx * CAP_HEIGHT);
+      const codeCap = Math.round(codePx * CAP_HEIGHT);
+      const block = nameCap + LINE_GAP_PX + codeCap;
+      const top = Math.max(0, Math.round((h - block) / 2));
+
+      const nameBaseline = top + nameCap;
+      const codeBaseline = nameBaseline + LINE_GAP_PX + codeCap;
+
+      setFont(namePx, 1);
+      ctx.fillText(nameText, centerX(nameW), nameBaseline);
+
+      setFont(codePx, 1.5);
+      ctx.fillText(code, centerX(codeW), codeBaseline);
     }
-
-    // نحسب العرض الكلي ونوسّط السطر أفقيًا.
-    const nameSpacing = name ? 1 : 2;
-    const codeSpacing = name ? 1.5 : 2;
-    const nameW = nameText ? widthOf(nameText, namePx, nameSpacing) : 0;
-    const codeW = widthOf(codeText, codePx, codeSpacing);
-    const total = nameW + gap + codeW;
-    let x = Math.max(SIDE_PAD_PX, Math.round((w - total) / 2));
-
-    // خط أساس مشترك للاثنين: الاسم (الأكبر) متوسّط رأسيًا، والكود على نفس الخط.
-    const baseline = Math.round(h / 2 + namePx * 0.35);
-
-    if (nameText) {
-      setFont(namePx, nameSpacing);
-      ctx.fillText(nameText, x, baseline);
-      x += nameW + gap;
-    }
-
-    setFont(codePx, codeSpacing);
-    ctx.fillText(codeText, x, baseline);
 
     // تحويل لأبيض وأسود صافي (من غير رمادي) علشان الحواف تطلع حادة
     const img = ctx.getImageData(0, 0, w, h);

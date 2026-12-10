@@ -12,11 +12,11 @@
       /* مقاس الاستيكر: عدّل من هنا بس */
       --label-w: 35mm;
       --label-h: 24mm;
-      --qr-size: 12mm;
+      --qr-size: 14.5mm;
       --id-font: 11pt;
       --text-w: 23mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
-      --text-h: 9mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
-      --nudge-left: 6mm;   /* زوّدها لو مزاح يمين */
+      --text-h: 8mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
+      --nudge-left: 8mm;   /* بيتغير من الخانة اللي في الصفحة */
       --nudge-down: 1mm;   /* زوّدها لو لازق فوق */
     }
     * { box-sizing: border-box; }
@@ -57,7 +57,6 @@
     .qr { display:block; width:var(--qr-size); height:var(--qr-size); flex:0 0 var(--qr-size); object-fit:contain; }
     .code-img { display:block; width:var(--text-w); height:var(--text-h); flex:0 0 var(--text-h); image-rendering:pixelated; image-rendering:crisp-edges; }
     .product-id { width:var(--text-w); max-height:9mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; line-height:1.1; overflow-wrap:anywhere; }
-    .qr, .code-img, .product-id { position:relative; left:calc(-1 * var(--nudge-left)); top:var(--nudge-down); }
 
     @page { size: 35mm 25mm; margin: 0; }
 
@@ -66,6 +65,7 @@
       .no-print { display:none !important; }
       #labels { display:block !important; width:var(--label-w) !important; margin:0 !important; padding:0 !important; }
       .label { margin:0 !important; border:0 !important; break-after:page; page-break-after:always; }
+      .label { transform:translate(calc(-1 * var(--nudge-left)), var(--nudge-down)); }
       .label:last-child { break-after:auto; page-break-after:auto; }
     }
   </style>
@@ -100,6 +100,11 @@
     </div>
 
     <div id="codesList" class="codes"></div>
+
+    <div style="display:flex; gap:12px; margin-bottom:14px; font-size:13px; font-weight:700;">
+      <label style="flex:1">تحريك ناحية الشمال (مم)<input id="moveLeft" type="number" step="0.5" value="8" style="width:100%; padding:10px; font-size:16px;"></label>
+      <label style="flex:1">تحريك لتحت (مم)<input id="moveDown" type="number" step="0.5" value="1" style="width:100%; padding:10px; font-size:16px;"></label>
+    </div>
 
     <div id="printMessage" class="message hidden" role="status" aria-live="polite"></div>
 
@@ -374,6 +379,28 @@
 
   $('codesList').addEventListener('change', updateSelection);
 
+  /* ---------------- ضبط مكان الطباعة (بيتحفظ في المتصفح) ---------------- */
+
+  [['moveLeft', '--nudge-left'], ['moveDown', '--nudge-down']].forEach(function(pair) {
+    const input = $(pair[0]);
+
+    function apply() {
+      document.documentElement.style.setProperty(pair[1], (Number(input.value) || 0) + 'mm');
+    }
+
+    try {
+      const saved = localStorage.getItem(pair[0]);
+      if (saved !== null) input.value = saved;
+    } catch (error) {}
+
+    apply();
+
+    input.addEventListener('input', function() {
+      apply();
+      try { localStorage.setItem(pair[0], input.value); } catch (error) {}
+    });
+  });
+
   /* ---------------- توليد الـ QR محليًا ---------------- */
 
   function makeQrDataUrl(text) {
@@ -406,7 +433,7 @@
 
   const PRINTER_DPI = 203;
   const TEXT_W_MM = 23;
-  const TEXT_H_MM = 9;
+  const TEXT_H_MM = 8;
 
   const NAME_MAX_PX = 22;   // حجم الاسم
   const NAME_MIN_PX = 16;

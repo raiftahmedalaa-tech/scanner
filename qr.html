@@ -12,12 +12,11 @@
       /* مقاس الاستيكر: عدّل من هنا بس */
       --label-w: 35mm;
       --label-h: 24mm;
-      --qr-size: 14mm;
-      --id-font: 9pt;
-      --text-w: 31mm;   /* عرض صورة النص (31 مم = 248 نقطة على 203dpi) */
-      --text-h: 7mm;    /* ارتفاع صورة النص: سطرين (7 مم = 56 نقطة على 203dpi) */
-      --shift-up: 0mm; /* ارفع المحتوى لفوق: زوّدها لو عايز أكتر */
-      --shift-x: 0mm;   /* إزاحة المحتوى لليسار: زوّدها لو لسه مزاح يمين */
+      --qr-size: 13mm;
+      --id-font: 11pt;
+      --text-w: 27mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
+      --text-h: 9mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
+      --nudge-left: 4mm;   /* ترحيل المحتوى ناحية الشمال: زوّدها لو لسه مزاح يمين */
     }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
@@ -51,24 +50,22 @@
     .code-text .n { font-size:12px; color:var(--muted); overflow-wrap:anywhere; line-height:1.5; }
     input[type=checkbox] { width:18px; height:18px; flex-shrink:0; cursor:pointer; }
 
-    /* الاستيكرات: تظهر عند الطباعة فقط. المقاس من المتغيرات فوق (35 × 25 مم) */
+    /* الاستيكرات: تظهر عند الطباعة فقط */
     #labels { display:none; }
-    .label { width:var(--label-w); height:var(--label-h); overflow:hidden; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5mm calc(1mm + var(--shift-x) * 2) calc(0.5mm + var(--shift-up) * 2) 1mm; gap:0.3mm; text-align:center; break-inside:avoid; page-break-inside:avoid; }
+    .label { width:var(--label-w); height:var(--label-h); overflow:hidden; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5mm 1mm; gap:0.3mm; text-align:center; break-inside:avoid; page-break-inside:avoid; }
     .qr { display:block; width:var(--qr-size); height:var(--qr-size); flex:0 0 var(--qr-size); object-fit:contain; }
     .code-img { display:block; width:var(--text-w); height:var(--text-h); flex:0 0 var(--text-h); image-rendering:pixelated; image-rendering:crisp-edges; }
-    .product-id { width:100%; max-height:5mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; letter-spacing:0.4mm; line-height:1.1; overflow-wrap:anywhere; }
+    .product-id { width:var(--text-w); max-height:9mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; line-height:1.1; overflow-wrap:anywhere; }
+    .qr, .code-img, .product-id { position:relative; left:calc(-1 * var(--nudge-left)); }
 
     @page { size: 35mm 25mm; margin: 0; }
 
     @media print {
-      html, body { display:block !important; width:var(--label-w) !important; min-width:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+      html, body { display:block !important; width:var(--label-w) !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
       .no-print { display:none !important; }
       #labels { display:block !important; width:var(--label-w) !important; margin:0 !important; padding:0 !important; }
-      .label { width:var(--label-w) !important; height:var(--label-h) !important; margin:0 !important; padding:0.5mm calc(1mm + var(--shift-x) * 2) calc(0.5mm + var(--shift-up) * 2) 1mm !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; overflow:hidden !important; break-after:page; page-break-after:always; break-inside:avoid; page-break-inside:avoid; }
+      .label { margin:0 !important; border:0 !important; break-after:page; page-break-after:always; }
       .label:last-child { break-after:auto; page-break-after:auto; }
-      .qr { width:var(--qr-size) !important; height:var(--qr-size) !important; }
-      .product-id { font-size:var(--id-font) !important; }
-      .code-img { width:var(--text-w) !important; height:var(--text-h) !important; }
     }
   </style>
 </head>
@@ -123,11 +120,9 @@
   const PRODUCT_PAGE_URL = 'https://raiftahmedalaa-tech.github.io/scanner/product.html';
   const MAX_ERRORS_SHOWN = 60;
 
-  // إعدادات الـ QR: تصحيح أخطاء M، وهامش أبيض 2 وحدة (كافي للمسح، ويخلي المربعات أكبر على استيكر صغير).
   const QR_ERROR_LEVEL = 'M';
   const QR_MARGIN_MODULES = 2;
 
-  // كل عنصر: { code, name }
   let items = [];
   let printing = false;
 
@@ -166,7 +161,6 @@
     $(id).textContent = '';
   }
 
-  // المقارنة بين أسماء الأعمدة بدون مسافات وبدون حساسية لحالة الأحرف (فـ "Product Code" و "ProductCode" نفس الشيء).
   function norm(value) {
     return String(value === null || value === undefined ? '' : value).trim().toLowerCase().replace(/\s+/g, '');
   }
@@ -175,7 +169,6 @@
     return value === null || value === undefined ? '' : String(value).trim();
   }
 
-  // اسم المنتج: نشيل المسافات الزيادة ونضغط أي أسطر/مسافات متكررة في سطر واحد.
   function cleanName(value) {
     return cellText(value).replace(/\s+/g, ' ');
   }
@@ -188,9 +181,8 @@
       return;
     }
 
-    const headers = [HEADER_CODE, HEADER_NAME];
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([headers]);
+    const ws = XLSX.utils.aoa_to_sheet([[HEADER_CODE, HEADER_NAME]]);
     ws['!cols'] = [{ wch: 24 }, { wch: 36 }];
     XLSX.utils.book_append_sheet(wb, ws, SHEET_NAME);
 
@@ -367,8 +359,7 @@
     $('selectAll').checked = boxes.length > 0 && selected === boxes.length;
     $('selectAll').indeterminate = selected > 0 && selected < boxes.length;
 
-    const button = $('printButton');
-    button.textContent = 'طباعة QRCode (' + selected + ')';
+    $('printButton').textContent = 'طباعة QRCode (' + selected + ')';
 
     if (selected > 0) show('printButton'); else hide('printButton');
   }
@@ -384,13 +375,8 @@
 
   /* ---------------- توليد الـ QR محليًا ---------------- */
 
-  /**
-   * يولّد QR كصورة SVG (data URI) من غير أي طلب شبكة:
-   * أكواد المنتجات ما بتخرجش من المتصفح، والـ SVG بيتطبع حاد على أي مقاس.
-   * (الـ QR بيحتوي رابط الكود فقط، اسم المنتج للعرض على الاستيكر بس.)
-   */
   function makeQrDataUrl(text) {
-    const qr = qrcode(0, QR_ERROR_LEVEL); // 0 = اختيار الإصدار تلقائيًا حسب طول النص
+    const qr = qrcode(0, QR_ERROR_LEVEL);
     qr.addData(text);
     qr.make();
 
@@ -415,116 +401,89 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  /**
-   * يرسم النص اللي تحت الـ QR كصورة أبيض/أسود بدقة الطابعة (203dpi) بالظبط،
-   * فيتطبع بنفس النقط من غير ما الـ driver يعيد رسم الخط ويقطّعه.
-   *
-   * الشكل (سطرين، الاتنين متوسّطين):
-   *    اسم المنتج      (خط أكبر)
-   *    كود المنتج      (بنفس حجم الاسم)
-   * - الاسم بياخد العرض كله، وبيصغر لحد ما يتساع.
-   * - لو الاسم طويل جدًا حتى بأصغر خط، بيتقص بـ "…" (الكود بيفضل كامل دايمًا).
-   * - لو مفيش اسم: الكود لوحده في سطر واحد بخطه الكبير.
-   */
-  const PRINTER_DPI = 203;
-  const TEXT_W_MM = 31;
-  const TEXT_H_MM = 7;
+  /* ---------------- صورة النص (اسم + كود) ---------------- */
 
-  const FONT_FAMILY = 'Arial, Tahoma, Helvetica, sans-serif';
-  const NAME_START_PX = 24;      // أكبر خط للاسم (بالنقط)
-  const NAME_MIN_PX = 12;        // أصغر خط للاسم قبل ما نبدأ نقص الاسم
-  const NAME_TO_CODE_RATIO = 1.0;  // خط الكود = خط الاسم × النسبة دي (1.0 = نفس الحجم)
-  const CODE_MIN_PX = 10;        // أصغر خط للكود (لو الكود طويل)
-  const LINE_GAP_PX = 5;         // المسافة بين سطر الاسم وسطر الكود
-  const CODE_ONLY_START_PX = 26; // خط الكود لو مفيش اسم
-  const CODE_ONLY_MIN_PX = 12;
-  const SIDE_PAD_PX = 3;
-  const CAP_HEIGHT = 0.72;       // ارتفاع الحروف الكبيرة بالنسبة لحجم الخط
+  const PRINTER_DPI = 203;
+  const TEXT_W_MM = 27;
+  const TEXT_H_MM = 9;
+
+  const NAME_MAX_PX = 22;   // حجم الاسم
+  const NAME_MIN_PX = 19;
+  const CODE_MAX_PX = 32;   // حجم الكود: كبّره أو صغّره من هنا
+  const CODE_MIN_PX = 14;
+  const LINE_GAP_PX = 5;
+  const CAP_HEIGHT = 0.72;
 
   function makeTextDataUrl(name, code) {
     const dots = PRINTER_DPI / 25.4;
-    const w = Math.round(TEXT_W_MM * dots);   // 248
-    const h = Math.round(TEXT_H_MM * dots);   // 56
-    const maxW = w - SIDE_PAD_PX * 2;
+    const w = Math.round(TEXT_W_MM * dots);
+    const h = Math.round(TEXT_H_MM * dots);
+    const maxW = w - 4;
 
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = '#000';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
     if ('direction' in ctx) ctx.direction = 'ltr';
 
-    function setFont(px, spacing) {
-      ctx.font = 'bold ' + px + 'px ' + FONT_FAMILY;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = spacing + 'px';
+    function setFont(px) {
+      ctx.font = 'bold ' + px + 'px Arial, Tahoma, sans-serif';
     }
 
-    function widthOf(text, px, spacing) {
-      setFont(px, spacing);
+    function widthOf(text, px) {
+      setFont(px);
       return ctx.measureText(text).width;
     }
 
-    function centerX(textWidth) {
-      return Math.max(SIDE_PAD_PX, Math.round((w - textWidth) / 2));
+    function trimToFit(text, px) {
+      if (widthOf(text, px) <= maxW) return text;
+      const chars = Array.from(text);
+      while (chars.length > 1 && widthOf(chars.join('').trim() + '\u2026', px) > maxW) chars.pop();
+      return chars.join('').trim() + '\u2026';
     }
 
-    if (!name) {
-      // الكود لوحده: سطر واحد بأكبر خط يناسب العرض، في منتصف الصورة.
-      let codePx = CODE_ONLY_START_PX;
-      while (codePx > CODE_ONLY_MIN_PX && widthOf(code, codePx, 2) > maxW) codePx--;
+    let namePx = NAME_MAX_PX;
+    while (namePx > NAME_MIN_PX && widthOf(name, namePx) > maxW) namePx--;
 
-      const codeW = widthOf(code, codePx, 2);
-      const baseline = Math.round(h / 2 + codePx * 0.35);
+    let nameLines = name ? [name] : [];
 
-      setFont(codePx, 2);
-      ctx.fillText(code, centerX(codeW), baseline);
-    } else {
-      // سطر الاسم: نصغّر الخط لحد ما يتساع، ولو لسه طويل نقصه بـ "…".
-      let namePx = NAME_START_PX;
-      while (namePx > NAME_MIN_PX && widthOf(name, namePx, 1) > maxW) namePx--;
-
-      let nameText = name;
-
-      if (widthOf(nameText, namePx, 1) > maxW) {
-        const chars = Array.from(name);
-
-        while (chars.length > 1) {
-          chars.pop();
-          nameText = chars.join('').trim() + '\u2026';
-          if (widthOf(nameText, namePx, 1) <= maxW) break;
-        }
+    if (name && widthOf(name, namePx) > maxW) {
+      // الاسم طويل: نقسمه سطرين على حدود الكلمات
+      const words = name.split(' ');
+      let first = words.shift();
+      while (words.length && widthOf(first + ' ' + words[0], namePx) <= maxW) {
+        first += ' ' + words.shift();
       }
-
-      // سطر الكود: بنسبة من خط الاسم، ويصغر لو الكود طويل.
-      let codePx = Math.round(namePx * NAME_TO_CODE_RATIO);
-      while (codePx > CODE_MIN_PX && widthOf(code, codePx, 1.5) > maxW) codePx--;
-
-      const nameW = widthOf(nameText, namePx, 1);
-      const codeW = widthOf(code, codePx, 1.5);
-
-      // نوسّط الكتلة (سطرين) رأسيًا.
-      const nameCap = Math.round(namePx * CAP_HEIGHT);
-      const codeCap = Math.round(codePx * CAP_HEIGHT);
-      const block = nameCap + LINE_GAP_PX + codeCap;
-      const top = Math.max(0, Math.round((h - block) / 2));
-
-      const nameBaseline = top + nameCap;
-      const codeBaseline = nameBaseline + LINE_GAP_PX + codeCap;
-
-      setFont(namePx, 1);
-      ctx.fillText(nameText, centerX(nameW), nameBaseline);
-
-      setFont(codePx, 1.5);
-      ctx.fillText(code, centerX(codeW), codeBaseline);
+      nameLines = [first, words.join(' ')]
+        .filter(Boolean)
+        .map(function(line) { return trimToFit(line, namePx); });
     }
 
-    // تحويل لأبيض وأسود صافي (من غير رمادي) علشان الحواف تطلع حادة
+    let codePx = CODE_MAX_PX;
+    while (codePx > CODE_MIN_PX && widthOf(code, codePx) > maxW) codePx--;
+
+    const lines = nameLines.map(function(t) { return { text: t, px: namePx }; });
+    lines.push({ text: code, px: codePx });
+
+    const block = lines.reduce(function(sum, l) {
+      return sum + Math.round(l.px * CAP_HEIGHT);
+    }, LINE_GAP_PX * (lines.length - 1));
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    let y = Math.max(0, Math.round((h - block) / 2));
+    lines.forEach(function(l) {
+      y += Math.round(l.px * CAP_HEIGHT);
+      setFont(l.px);
+      ctx.fillText(l.text, w / 2, y);
+      y += LINE_GAP_PX;
+    });
+
+    // أبيض وأسود صافي علشان الحواف تطلع حادة
     const img = ctx.getImageData(0, 0, w, h);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
@@ -578,13 +537,11 @@
         id.alt = name ? name + ' (' + code + ')' : code;
         id.src = makeTextDataUrl(name, code);
       } catch (error) {
-        // لو الصورة فشلت نرجع للنص العادي
         id = document.createElement('div');
         id.className = 'product-id';
         id.textContent = name ? name + ' (' + code + ')' : code;
       }
 
-      // محتويات الاستيكر: QR Code + (Product Name + Product Code).
       label.appendChild(qr);
       label.appendChild(id);
       fragment.appendChild(label);
@@ -593,7 +550,6 @@
     container.appendChild(fragment);
   }
 
-  // الصور data URI فبتتحمل فورًا تقريبًا، بس نستنى للتأكد قبل ما نفتح نافذة الطباعة.
   function waitForImages() {
     const images = Array.from($('labels').querySelectorAll('img'));
 

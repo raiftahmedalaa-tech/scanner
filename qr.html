@@ -15,9 +15,13 @@
       --qr-size: 14.5mm;
       --id-font: 11pt;
       --text-w: 25mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
-      --text-h: 10mm;       /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
-      --nudge-left: 15mm;   /* ثابت */
-      --nudge-down: 2mm;    /* ثابت */
+      --text-h: 10mm;      /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
+
+      /* الضبط الدقيق: ابدأ بصفر وعدّل بعد أول تجربة طباعة
+         nudge-left موجب = يتحرك الاستيكر لليسار، سالب = لليمين
+         nudge-down موجب = ينزل لتحت، سالب = يطلع لفوق */
+      --nudge-left: 0mm;
+      --nudge-down: 0mm;
     }
     * { box-sizing: border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
@@ -61,10 +65,11 @@
     @page { size: 35mm 25mm; margin: 0; }
 
     @media print {
-      html, body { display:block !important; width:var(--label-w) !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+      /* direction:ltr مهم: الصفحة RTL فكان الاستيكر بيلزق في اليمين لو الورق أعرض منه */
+      html, body { direction:ltr !important; display:block !important; width:var(--label-w) !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
       .no-print { display:none !important; }
-      #labels { display:block !important; width:var(--label-w) !important; margin:0 !important; padding:0 !important; }
-      .label { margin:0 !important; border:0 !important; break-after:page; page-break-after:always; }
+      #labels { direction:ltr !important; display:block !important; width:var(--label-w) !important; margin:0 !important; padding:0 !important; }
+      .label { margin:0 auto !important; border:0 !important; break-after:page; page-break-after:always; }
       .label { transform:translate(calc(-1 * var(--nudge-left)), var(--nudge-down)); }
       .label:last-child { break-after:auto; page-break-after:auto; }
     }

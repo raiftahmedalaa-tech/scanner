@@ -1,614 +1,389 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>طباعة QR Code</title>
-  <link rel="icon" type="image/png" href="logo.png">
-  <style>
-    :root {
-      --primary:#2563eb; --primary-dark:#1d4ed8; --bg:#f3f6fb; --text:#172033; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --err:#b91c1c;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طباعة QR Code</title>
+<link rel="icon" type="image/png" href="logo.png">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f3f6fb; color:#172033; font-family:Tahoma,Arial,sans-serif; }
+  .page { max-width:720px; margin:0 auto; padding:24px 14px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:20px; margin-bottom:14px; }
+  h1 { text-align:center; font-size:23px; margin:0 0 18px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  .hint { color:#64748b; font-size:13px; line-height:1.9; margin:0 0 12px; }
+  input[type=file], input[type=number], select { width:100%; min-height:42px; border:1px solid #cbd5e1; border-radius:10px; padding:8px 10px; font:inherit; background:#fff; }
+  button { width:100%; min-height:46px; border:1px solid #2563eb; border-radius:10px; background:#2563eb; color:#fff; font:700 15px Tahoma,Arial,sans-serif; cursor:pointer; margin-top:10px; }
+  button.secondary { background:#fff; color:#2563eb; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .grid label { display:flex; flex-direction:column; justify-content:space-between; gap:4px; font-size:13px; }
+  .preview { overflow:auto; background:#94a3b8; border-radius:10px; padding:14px; margin:14px 0 0; direction:ltr; }
+  .preview .label-row { margin:0 auto; background:#e2e8f0; }
+  .preview .label { outline:0.2mm dashed #2563eb; }
+  .message { border-radius:10px; padding:10px 12px; margin:10px 0 0; font-size:13px; line-height:1.9; background:#eff6ff; color:#1d4ed8; white-space:pre-line; max-height:220px; overflow-y:auto; }
+  .message.error { background:#fef2f2; color:#b91c1c; }
+  .message.success { background:#f0fdf4; color:#15803d; }
+  .hidden { display:none !important; }
+  .codes { max-height:50vh; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; margin-top:10px; }
+  .code-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; cursor:pointer; overflow-wrap:anywhere; }
+  .code-item b { display:block; direction:ltr; text-align:right; }
+  .code-item small { color:#64748b; }
 
-      /* مقاس الاستيكر: عدّل من هنا بس */
-      --row-w: 61mm;        /* عرض الصف كله (الاتنين لازقات + الفراغ) = Width في إعدادات الطابعة */
-      --label-w: 29mm;      /* عرض اللازقة الواحدة */
-      --label-h: 24mm;      /* ارتفاع اللازقة */
-      --gap: 3mm;           /* الفراغ بين اللازقتين */
-      --side-margin: 0mm;   /* فراغ من حافة الصف الشمال لحد أول لازقة */
-      --qr-size: 14.5mm;
-      --id-font: 11pt;
-      --text-w: 25mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
-      --text-h: 10mm;      /* ارتفاع صورة النص (لازم يساوي TEXT_H_MM) */
+  /* الاستيكرات (مقاساتها بتيجي من الإعدادات) */
+  #labels { display:none; }
+  .label-row { direction:ltr; display:flex; align-items:center; width:var(--pageW); height:calc(var(--pageH) - 0.2mm); padding-left:var(--side); gap:var(--gap); overflow:hidden; }
+  .label { flex:0 0 var(--labelW); width:var(--labelW); height:var(--labelH); overflow:hidden; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space); transform:translate(var(--nudgeX),var(--nudgeY)); }
+  .label .qr { width:var(--qr); height:var(--qr); flex:0 0 var(--qr); }
+  .label .code-img { width:var(--textW); height:var(--textH); flex:0 0 var(--textH); image-rendering:pixelated; }
 
-      /* الضبط الدقيق: ابدأ بصفر وعدّل بعد أول تجربة طباعة
-         nudge-left موجب = يتحرك الاستيكر لليسار، سالب = لليمين
-         nudge-down موجب = ينزل لتحت، سالب = يطلع لفوق */
-      --nudge-left: 0mm;
-      --nudge-down: 0mm;
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Tahoma,Arial,sans-serif; }
-    .page { max-width:720px; margin:0 auto; padding:24px 14px; }
-    .card { background:#fff; border:1px solid var(--border); border-radius:18px; padding:22px; margin-bottom:14px; box-shadow:0 12px 35px rgba(15,23,42,.06); }
-    h1 { text-align:center; font-size:23px; margin:0 0 18px; }
-    h2 { font-size:18px; margin:0 0 10px; }
-    .hint { color:var(--muted); font-size:13px; line-height:1.9; margin:0 0 14px; }
-    label.title { display:block; font-size:14px; font-weight:700; margin-bottom:8px; }
-    input[type=file] { width:100%; min-height:48px; border:1px solid #cbd5e1; border-radius:12px; padding:12px 14px; font-size:16px; font-family:inherit; background:#fff; margin-bottom:12px; }
-    button { width:100%; min-height:48px; border:0; border-radius:12px; background:var(--primary); color:#fff; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; padding:12px 16px; }
-    button:hover { background:var(--primary-dark); }
-    button:disabled { opacity:.55; cursor:not-allowed; }
-    button.secondary { background:#fff; color:var(--primary); border:1px solid #bfdbfe; margin-bottom:14px; }
-    button.secondary:hover { background:#eff6ff; }
-    .message { border-radius:12px; padding:12px 14px; margin:0 0 14px; font-size:13px; line-height:1.9; overflow-wrap:anywhere; }
-    .message.error { background:#fef2f2; border:1px solid #fecaca; color:var(--err); }
-    .message.success { background:#f0fdf4; border:1px solid #bbf7d0; color:var(--ok); }
-    .message.info { background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; }
-    ul.errors { margin:8px 0 0; padding:0 18px; max-height:260px; overflow-y:auto; }
-    .hidden { display:none !important; }
-
-    .list-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
-    .check-all { display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; cursor:pointer; }
-    .count { color:var(--muted); font-size:13px; }
-    .codes { max-height:55vh; overflow-y:auto; border:1px solid var(--border); border-radius:12px; padding:10px; display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px; margin-bottom:14px; }
-    .code-item { display:flex; align-items:center; gap:8px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; cursor:pointer; font-size:13px; }
-    .code-item:hover { background:#eff6ff; }
-    .code-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
-    .code-text .c { direction:ltr; text-align:right; font-family:Arial,sans-serif; font-weight:700; overflow-wrap:anywhere; }
-    .code-text .n { font-size:12px; color:var(--muted); overflow-wrap:anywhere; line-height:1.5; }
-    input[type=checkbox] { width:18px; height:18px; flex-shrink:0; cursor:pointer; }
-
-    /* الاستيكرات: تظهر عند الطباعة فقط */
-    #labels { display:none; }
-    .label { width:var(--label-w); height:var(--label-h); overflow:hidden; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5mm 1mm; gap:0.3mm; text-align:center; break-inside:avoid; page-break-inside:avoid; }
-    .qr { display:block; width:var(--qr-size); height:var(--qr-size); flex:0 0 var(--qr-size); object-fit:contain; }
-    .code-img { display:block; width:var(--text-w); height:var(--text-h); flex:0 0 var(--text-h); image-rendering:pixelated; image-rendering:crisp-edges; }
-    .product-id { width:var(--text-w); max-height:9mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; line-height:1.1; overflow-wrap:anywhere; }
-
-    @page { size: 61mm 25mm; margin: 0; }  /* لازم = عرض الصف × ارتفاعه */
-
-    .label-row { display:flex; flex-direction:row; direction:ltr; justify-content:flex-start; align-items:flex-start; width:var(--row-w); height:var(--label-h); padding-left:var(--side-margin); gap:var(--gap); }
-    .label-row .label { flex:0 0 var(--label-w); }
-
-    @media print {
-      html, body { direction:ltr !important; display:block !important; width:var(--row-w) !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
-      .no-print { display:none !important; }
-      #labels { direction:ltr !important; display:block !important; width:var(--row-w) !important; margin:0 !important; padding:0 !important; }
-      .label-row { margin:0 !important; break-after:page; page-break-after:always; break-inside:avoid; page-break-inside:avoid; transform:translate(calc(-1 * var(--nudge-left)), var(--nudge-down)); }
-      .label-row:last-child { break-after:auto; page-break-after:auto; }
-      .label { margin:0 !important; border:0 !important; }
-    }
-  </style>
+  @media print {
+    html, body { direction:ltr !important; width:var(--pageW); margin:0 !important; padding:0 !important; background:#fff !important; }
+    .no-print { display:none !important; }
+    #labels { display:block !important; }
+    .label-row { break-after:page; page-break-after:always; break-inside:avoid; }
+    .label-row:last-child { break-after:auto; page-break-after:auto; }
+  }
+</style>
+<style id="pageStyle"></style>
 </head>
 <body>
 <main class="page no-print">
   <h1>طباعة QR Code</h1>
 
-  <section id="uploadCard" class="card">
+  <section class="card">
     <h2>رفع ملف Excel</h2>
-    <p class="hint">
-      الملف لازم يحتوي على شيت اسمه <b dir="ltr">QRCode</b> وفيه العمودين:
-      <b dir="ltr">ProductCode</b> و <b dir="ltr">ProductName</b>.
-      الـ ProductCode إجباري في كل صف، واسم المنتج لو فاضي بيتطبع الكود لوحده.
-      أي أعمدة زيادة بتتجاهل، والصفوف الفاضية بتتجاهل.
-    </p>
-
+    <p class="hint">شيت باسم <b dir="ltr">QRCode</b> فيه العمودين <b dir="ltr">ProductCode</b> (إجباري) و <b dir="ltr">ProductName</b>.</p>
     <button id="templateButton" type="button" class="secondary">Download Template</button>
+    <p><input id="fileInput" type="file" accept=".xlsx,.xls"></p>
+    <div id="message" class="message hidden" role="status"></div>
+  </section>
 
-    <label class="title" for="fileInput">ملف Excel</label>
-    <input id="fileInput" type="file" accept=".xlsx,.xls">
-
-    <div id="message" class="message hidden" role="status" aria-live="polite"></div>
+  <section class="card">
+    <h2>إعدادات الاستيكر</h2>
+    <p class="hint" id="driverHint"></p>
+    <div id="settings" class="grid"></div>
+    <div class="preview" id="preview"></div>
+    <div id="warning" class="message error hidden" role="alert"></div>
+    <button id="testButton" type="button" class="secondary">طباعة تجربة (صف واحد)</button>
+    <button id="resetButton" type="button" class="secondary">رجّع الافتراضي</button>
   </section>
 
   <section id="listCard" class="card hidden">
     <h2>اختر المنتجات للطباعة</h2>
-
-    <div class="list-head">
-      <label class="check-all"><input type="checkbox" id="selectAll"> تحديد الكل</label>
-      <span class="count" id="count"></span>
-    </div>
-
+    <label><input type="checkbox" id="selectAll"> تحديد الكل</label>
     <div id="codesList" class="codes"></div>
-
-    <div id="printMessage" class="message hidden" role="status" aria-live="polite"></div>
-
-    <button id="printButton" type="button" class="hidden">Print QRCode</button>
+    <button id="printButton" type="button" class="hidden"></button>
   </section>
 </main>
 
-<!-- محتوى الاستيكرات (للطباعة فقط) -->
 <div id="labels"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
-  'use strict';
+'use strict';
+const PRODUCT_PAGE_URL = 'https://raiftahmedalaa-tech.github.io/scanner/product.html';
+const STORE_KEY = 'qr-label-settings-v1';
+const SAMPLE = { code: 'ABC-12345', name: 'اسم المنتج' };
 
-  const SHEET_NAME = 'QRCode';
-  const HEADER_CODE = 'ProductCode';
-  const HEADER_NAME = 'ProductName';
-  const PRODUCT_PAGE_URL = 'https://raiftahmedalaa-tech.github.io/scanner/product.html';
-  const MAX_ERRORS_SHOWN = 60;
+// [المفتاح، الاسم، الافتراضي، أقل، أكبر، الخطوة]
+const FIELDS = [
+  ['pageW', 'عرض الصف (mm)', 61, 20, 110, 0.5],
+  ['pageH', 'ارتفاع الصف (mm)', 25, 10, 100, 0.5],
+  ['labelW', 'عرض اللازقة (mm)', 29, 10, 100, 0.5],
+  ['labelH', 'ارتفاع اللازقة (mm)', 24, 8, 100, 0.5],
+  ['gap', 'المسافة بين اللازقتين (mm)', 3, 0, 20, 0.5],
+  ['side', 'هامش الشمال (mm)', 0, 0, 20, 0.5],
+  ['nudgeX', 'تحريك: يمين + / شمال − (mm)', 0, -30, 30, 0.5],
+  ['nudgeY', 'تحريك: تحت + / فوق − (mm)', 0, -30, 30, 0.5],
+  ['qr', 'حجم الـ QR (mm)', 14, 6, 60, 0.5],
+  ['space', 'المسافة بين QR والكلام (mm)', 0.3, 0, 10, 0.1],
+  ['textW', 'عرض الكلام (mm)', 25, 8, 90, 0.5],
+  ['textH', 'ارتفاع الكلام (mm)', 9, 4, 40, 0.5],
+  ['namePx', 'خط الاسم (نقطة طابعة)', 22, 10, 60, 1],
+  ['codePx', 'خط الكود (نقطة طابعة)', 28, 10, 70, 1]
+];
+const MM_KEYS = ['pageW','pageH','labelW','labelH','gap','side','nudgeX','nudgeY','qr','space','textW','textH'];
+const DEFAULTS = { perRow: 2, dup: 0 };
+FIELDS.forEach(f => DEFAULTS[f[0]] = f[2]);
 
-  const QR_ERROR_LEVEL = 'M';
-  const QR_MARGIN_MODULES = 2;
+const $ = id => document.getElementById(id);
+let cfg = Object.assign({}, DEFAULTS);
+let items = [];
 
-  // 2 = لازقتين في الصف. 1 = لازقة واحدة (اليسار)
-  const LABELS_PER_ROW = 2;
-  // true = نفس المنتج يتطبع على اللازقتين (واحدة لكل لازقة)، false = كل لازقة منتج مختلف
-  const DUPLICATE_IN_ROW = false;
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) {}
 
-  let items = [];
-  let printing = false;
+function message(text, type) {
+  $('message').className = 'message ' + (type || '') + (text ? '' : ' hidden');
+  $('message').textContent = text || '';
+}
 
-  const $ = function(id) { return document.getElementById(id); };
-
-  function show(id) { $(id).classList.remove('hidden'); }
-  function hide(id) { $(id).classList.add('hidden'); }
-
-  function showMessage(id, text, type, list) {
-    const el = $(id);
-    el.className = 'message ' + (type || 'info');
-    el.textContent = text || '';
-
-    if (Array.isArray(list) && list.length) {
-      const ul = document.createElement('ul');
-      ul.className = 'errors';
-
-      list.slice(0, MAX_ERRORS_SHOWN).forEach(function(item) {
-        const li = document.createElement('li');
-        li.textContent = item;
-        ul.appendChild(li);
-      });
-
-      if (list.length > MAX_ERRORS_SHOWN) {
-        const li = document.createElement('li');
-        li.textContent = 'و ' + (list.length - MAX_ERRORS_SHOWN) + ' أخطاء أخرى...';
-        ul.appendChild(li);
-      }
-
-      el.appendChild(ul);
-    }
+/* ---------- الإعدادات ---------- */
+function buildForm() {
+  const box = $('settings');
+  box.replaceChildren();
+  function add(key, title, control) {
+    const label = document.createElement('label');
+    label.textContent = title;
+    control.value = cfg[key];
+    control.addEventListener('input', () => {
+      const v = parseFloat(control.value);
+      const min = control.min === '' ? -Infinity : +control.min;
+      const max = control.max === '' ? Infinity : +control.max;
+      if (!(v >= min && v <= max)) return;
+      cfg[key] = v;
+      apply();
+    });
+    control.addEventListener('change', () => control.value = cfg[key]);
+    label.appendChild(control);
+    box.appendChild(label);
   }
-
-  function clearMessage(id) {
-    $(id).className = 'message hidden';
-    $(id).textContent = '';
+  function select(key, title, options) {
+    const s = document.createElement('select');
+    options.forEach(o => s.add(new Option(o[1], o[0])));
+    add(key, title, s);
   }
+  select('perRow', 'عدد اللازقات في الصف', [[2, 'لازقتين'], [1, 'لازقة واحدة']]);
+  select('dup', 'التوزيع في الصف', [[0, 'منتج مختلف في كل لازقة'], [1, 'نفس المنتج على اللازقتين']]);
+  FIELDS.forEach(f => {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = f[3]; input.max = f[4]; input.step = f[5];
+    add(f[0], f[1], input);
+  });
+}
 
-  function norm(value) {
-    return String(value === null || value === undefined ? '' : value).trim().toLowerCase().replace(/\s+/g, '');
-  }
+function apply() {
+  MM_KEYS.forEach(k => document.documentElement.style.setProperty('--' + k, cfg[k] + 'mm'));
+  $('pageStyle').textContent = '@page { size:' + cfg.pageW + 'mm ' + cfg.pageH + 'mm; margin:0; }';
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {}
 
-  function cellText(value) {
-    return value === null || value === undefined ? '' : String(value).trim();
-  }
+  const inch = mm => (mm / 25.4).toFixed(3);
+  $('driverHint').textContent = 'اكتب في إعدادات الطابعة: Width = ' + inch(cfg.pageW) + '" و Height = ' + inch(cfg.pageH) + '"';
 
-  function cleanName(value) {
-    return cellText(value).replace(/\s+/g, ' ');
-  }
+  const warnings = [];
+  if (cfg.side + cfg.perRow * cfg.labelW + (cfg.perRow - 1) * cfg.gap > cfg.pageW) warnings.push('اللازقات والمسافات أعرض من الصف.');
+  if (cfg.labelH > cfg.pageH) warnings.push('ارتفاع اللازقة أكبر من ارتفاع الصف.');
+  if (cfg.qr + cfg.space + cfg.textH > cfg.labelH) warnings.push('الـ QR والكلام أطول من اللازقة.');
+  if (Math.max(cfg.qr, cfg.textW) > cfg.labelW) warnings.push('الـ QR أو الكلام أعرض من اللازقة.');
+  $('warning').textContent = warnings.join('\n');
+  $('warning').classList.toggle('hidden', !warnings.length);
 
-  /* ---------------- القالب ---------------- */
+  drawPreview();
+}
 
-  $('templateButton').addEventListener('click', function() {
-    if (typeof XLSX === 'undefined') {
-      showMessage('message', 'تعذر تحميل مكتبة Excel. تأكد من الإنترنت.', 'error');
-      return;
-    }
+/* ---------- الرسم ---------- */
+function qrUrl(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), m = 2, size = n + m * 2;
+  let path = '';
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      if (qr.isDark(r, c)) path += 'M' + (c + m) + ',' + (r + m) + 'h1v1h-1z';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + size * 10 + '" height="' + size * 10 + '" viewBox="0 0 ' + size + ' ' + size + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + path + '"/></svg>');
+}
 
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([[HEADER_CODE, HEADER_NAME]]);
-    ws['!cols'] = [{ wch: 24 }, { wch: 36 }];
-    XLSX.utils.book_append_sheet(wb, ws, SHEET_NAME);
+// صورة النص بدقة 203dpi: الاسم سطر، والكود تحته
+function textUrl(name, code) {
+  const dots = 203 / 25.4;
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = Math.round(cfg.textW * dots);
+  const h = canvas.height = Math.round(cfg.textH * dots);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const font = px => ctx.font = 'bold ' + px + 'px Arial, Tahoma, sans-serif';
 
-    XLSX.writeFile(wb, 'qrcode-template.xlsx');
+  const lines = [[name, cfg.namePx, 16], [code, cfg.codePx, 14]].filter(l => l[0]).map(l => {
+    let px = l[1];
+    font(px);
+    while (px > Math.min(l[2], l[1]) && ctx.measureText(l[0]).width > w - 4) font(--px);
+    return { text: l[0], px: px };
   });
 
-  /* ---------------- قراءة الملف والتحقق ---------------- */
-
-  function parseWorkbook(wb) {
-    const actual = wb.SheetNames.find(function(n) {
-      return n.trim().toLowerCase() === SHEET_NAME.toLowerCase();
-    });
-
-    if (!actual) {
-      return { errors: ['الشيت "' + SHEET_NAME + '" غير موجود في الملف.'], items: [] };
-    }
-
-    const ws = wb.Sheets[actual];
-    const ref = ws['!ref'];
-
-    if (!ref) {
-      return { errors: ['الشيت "' + SHEET_NAME + '" فاضي.'], items: [] };
-    }
-
-    const startRow = XLSX.utils.decode_range(ref).s.r;
-    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, blankrows: true });
-
-    const headerRow = aoa[0] || [];
-    const codeCol = headerRow.findIndex(function(c) { return norm(c) === norm(HEADER_CODE); });
-    const nameCol = headerRow.findIndex(function(c) { return norm(c) === norm(HEADER_NAME); });
-
-    const missing = [];
-    if (codeCol === -1) missing.push(HEADER_CODE);
-    if (nameCol === -1) missing.push(HEADER_NAME);
-
-    if (missing.length) {
-      return { errors: ['الشيت "' + SHEET_NAME + '" ناقصه الأعمدة: ' + missing.join('، ')], items: [] };
-    }
-
-    const errors = [];
-    const result = [];
-    const seen = {};
-
-    for (let i = 1; i < aoa.length; i++) {
-      const row = aoa[i] || [];
-      const code = cellText(row[codeCol]);
-      const name = cleanName(row[nameCol]);
-      const rowNo = startRow + i + 1;
-
-      if (!code && !name) continue;
-
-      if (!code) {
-        errors.push('الصف ' + rowNo + ': ProductCode فاضي (اسم المنتج "' + name + '").');
-        continue;
-      }
-
-      const key = code.toLowerCase();
-
-      if (seen[key]) {
-        errors.push('الصف ' + rowNo + ': الكود "' + code + '" مكرر (الصف ' + seen[key] + ').');
-        continue;
-      }
-
-      seen[key] = rowNo;
-      result.push({ code: code, name: name });
-    }
-
-    if (errors.length === 0 && result.length === 0) {
-      errors.push('الشيت "' + SHEET_NAME + '" مفيهوش أكواد منتجات.');
-    }
-
-    return { errors: errors, items: result };
-  }
-
-  $('fileInput').addEventListener('change', function() {
-    items = [];
-    hide('listCard');
-    clearMessage('message');
-    clearMessage('printMessage');
-
-    const file = $('fileInput').files[0];
-    if (!file) return;
-
-    if (typeof XLSX === 'undefined') {
-      showMessage('message', 'تعذر تحميل مكتبة Excel. تأكد من الإنترنت.', 'error');
-      return;
-    }
-
-    showMessage('message', 'جارٍ فحص الملف...', 'info');
-
-    file.arrayBuffer()
-      .then(function(buffer) {
-        const wb = XLSX.read(buffer, { type: 'array' });
-        const result = parseWorkbook(wb);
-
-        if (result.errors.length) {
-          showMessage('message', 'الملف فيه مشاكل ولم يتم قبوله (' + result.errors.length + '):', 'error', result.errors);
-          return;
-        }
-
-        items = result.items;
-
-        const noName = items.filter(function(it) { return !it.name; }).length;
-        let text = 'الملف سليم. تم العثور على ' + items.length + ' كود.';
-        if (noName > 0) text += ' (' + noName + ' منتج بدون اسم: هيتطبع الكود فقط)';
-
-        showMessage('message', text, 'success');
-        renderList();
-      })
-      .catch(function() {
-        showMessage('message', 'تعذر قراءة الملف. تأكد إنه ملف Excel سليم.', 'error');
-      });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'center';
+  const block = lines.reduce((s, l) => s + Math.round(l.px * 0.72), 5 * (lines.length - 1));
+  let y = Math.max(0, Math.round((h - block) / 2));
+  lines.forEach(l => {
+    y += Math.round(l.px * 0.72);
+    font(l.px);
+    ctx.fillText(l.text, w / 2, y, w - 4);
+    y += 5;
   });
 
-  /* ---------------- قائمة الاختيار ---------------- */
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = d[i] < 150 ? 0 : 255;
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL('image/png');
+}
 
-  function renderList() {
-    const list = $('codesList');
-    list.replaceChildren();
+function makeLabel(item) {
+  const label = document.createElement('div');
+  label.className = 'label';
+  const qr = new Image();
+  qr.className = 'qr';
+  qr.src = qrUrl(PRODUCT_PAGE_URL + '?id=' + encodeURIComponent(item.code));
+  const text = new Image();
+  text.className = 'code-img';
+  text.alt = item.code;
+  text.src = textUrl(item.name, item.code);
+  label.append(qr, text);
+  return label;
+}
 
-    const fragment = document.createDocumentFragment();
-
-    items.forEach(function(item, i) {
-      const row = document.createElement('label');
-      row.className = 'code-item';
-
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.dataset.index = String(i);
-
-      const text = document.createElement('div');
-      text.className = 'code-text';
-
-      const c = document.createElement('span');
-      c.className = 'c';
-      c.textContent = item.code;
-      text.appendChild(c);
-
-      if (item.name) {
-        const n = document.createElement('span');
-        n.className = 'n';
-        n.textContent = item.name;
-        text.appendChild(n);
-      }
-
-      row.appendChild(box);
-      row.appendChild(text);
-      fragment.appendChild(row);
-    });
-
-    list.appendChild(fragment);
-    $('selectAll').checked = false;
-    $('selectAll').indeterminate = false;
-
-    updateSelection();
-    show('listCard');
-  }
-
-  function checkboxes() {
-    return Array.from($('codesList').querySelectorAll('input[type=checkbox]'));
-  }
-
-  function selectedItems() {
-    return checkboxes()
-      .filter(function(box) { return box.checked; })
-      .map(function(box) { return items[Number(box.dataset.index)]; });
-  }
-
-  function updateSelection() {
-    const boxes = checkboxes();
-    const selected = boxes.filter(function(box) { return box.checked; }).length;
-
-    $('count').textContent = 'المحدد: ' + selected + ' من ' + boxes.length;
-    $('selectAll').checked = boxes.length > 0 && selected === boxes.length;
-    $('selectAll').indeterminate = selected > 0 && selected < boxes.length;
-
-    $('printButton').textContent = 'طباعة QRCode (' + selected + ')';
-
-    if (selected > 0) show('printButton'); else hide('printButton');
-  }
-
-  $('selectAll').addEventListener('change', function() {
-    const checked = $('selectAll').checked;
-
-    checkboxes().forEach(function(box) { box.checked = checked; });
-    updateSelection();
+function makeRows(list) {
+  const cells = [];
+  list.forEach(item => {
+    const times = cfg.dup ? cfg.perRow : 1;
+    for (let i = 0; i < times; i++) cells.push(item);
   });
-
-  $('codesList').addEventListener('change', updateSelection);
-
-  /* ---------------- توليد الـ QR محليًا ---------------- */
-
-  function makeQrDataUrl(text) {
-    const qr = qrcode(0, QR_ERROR_LEVEL);
-    qr.addData(text);
-    qr.make();
-
-    const count = qr.getModuleCount();
-    const size = count + QR_MARGIN_MODULES * 2;
-    let path = '';
-
-    for (let r = 0; r < count; r++) {
-      for (let c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) {
-          path += 'M' + (c + QR_MARGIN_MODULES) + ',' + (r + QR_MARGIN_MODULES) + 'h1v1h-1z';
-        }
-      }
-    }
-
-    const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="' + (size * 10) + '" height="' + (size * 10) + '" viewBox="0 0 ' + size + ' ' + size + '" shape-rendering="crispEdges">' +
-      '<rect width="100%" height="100%" fill="#fff"/>' +
-      '<path d="' + path + '" fill="#000"/>' +
-      '</svg>';
-
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const rows = [];
+  for (let i = 0; i < cells.length; i += cfg.perRow) {
+    const row = document.createElement('div');
+    row.className = 'label-row';
+    cells.slice(i, i + cfg.perRow).forEach(item => row.appendChild(makeLabel(item)));
+    rows.push(row);
   }
+  return rows;
+}
 
-  /* ---------------- صورة النص (اسم + كود) ---------------- */
+function sampleList() {
+  const list = selected().length ? selected() : items.length ? items : [SAMPLE, SAMPLE];
+  return list.slice(0, cfg.dup ? 1 : cfg.perRow);
+}
 
-  const PRINTER_DPI = 203;
-  const TEXT_W_MM = 25;
-  const TEXT_H_MM = 10;
-
-  const NAME_MAX_PX = 22;   // حجم الاسم
-  const NAME_MIN_PX = 16;
-  const CODE_MAX_PX = 26;   // حجم الكود: كبّره أو صغّره من هنا
-  const CODE_MIN_PX = 14;
-  const LINE_GAP_PX = 5;
-  const CAP_HEIGHT = 0.72;
-
-  function makeTextDataUrl(name, code) {
-    const dots = PRINTER_DPI / 25.4;
-    const w = Math.round(TEXT_W_MM * dots);
-    const h = Math.round(TEXT_H_MM * dots);
-    const maxW = w - 4;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if ('direction' in ctx) ctx.direction = 'ltr';
-
-    function setFont(px) {
-      ctx.font = 'bold ' + px + 'px Arial, Tahoma, sans-serif';
-    }
-
-    function widthOf(text, px) {
-      setFont(px);
-      return ctx.measureText(text).width;
-    }
-
-    let namePx = NAME_MAX_PX;
-    while (namePx > NAME_MIN_PX && widthOf(name, namePx) > maxW) namePx--;
-
-    // الاسم دايمًا سطر واحد وكامل: يصغر، ولو لسه طويل يتضغط بالعرض
-    const nameLines = name ? [name] : [];
-
-    let codePx = CODE_MAX_PX;
-    while (codePx > CODE_MIN_PX && widthOf(code, codePx) > maxW) codePx--;
-
-    const lines = nameLines.map(function(t) { return { text: t, px: namePx }; });
-    lines.push({ text: code, px: codePx });
-
-    const block = lines.reduce(function(sum, l) {
-      return sum + Math.round(l.px * CAP_HEIGHT);
-    }, LINE_GAP_PX * (lines.length - 1));
-
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#000';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-
-    let y = Math.max(0, Math.round((h - block) / 2));
-    lines.forEach(function(l) {
-      y += Math.round(l.px * CAP_HEIGHT);
-      setFont(l.px);
-      ctx.fillText(l.text, w / 2, y, maxW);
-      y += LINE_GAP_PX;
-    });
-
-    // أبيض وأسود صافي علشان الحواف تطلع حادة
-    const img = ctx.getImageData(0, 0, w, h);
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const v = d[i] < 150 ? 0 : 255;
-      d[i] = d[i + 1] = d[i + 2] = v;
-      d[i + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-
-    return canvas.toDataURL('image/png');
+function drawPreview() {
+  if (typeof qrcode === 'undefined') {
+    $('preview').textContent = 'تعذر تحميل مكتبة الـ QR. تأكد من الإنترنت.';
+    return;
   }
-
-  /* ---------------- الطباعة ---------------- */
-
-  function buildLabels(selected) {
-    if (typeof qrcode === 'undefined') {
-      throw new Error('تعذر تحميل مكتبة الـ QR. تأكد من الإنترنت ثم أعد تحميل الصفحة.');
-    }
-
-    const container = $('labels');
-    container.replaceChildren();
-
-    const fragment = document.createDocumentFragment();
-    const labels = [];
-
-    selected.forEach(function(item) {
-      const code = item.code;
-      const name = item.name;
-      const productUrl = PRODUCT_PAGE_URL + '?id=' + encodeURIComponent(code);
-
-      let dataUrl;
-
-      try {
-        dataUrl = makeQrDataUrl(productUrl);
-      } catch (error) {
-        throw new Error('تعذر توليد QR للمنتج ' + code + ' (الكود طويل جدًا؟).');
-      }
-
-      const label = document.createElement('article');
-      label.className = 'label';
-
-      const qr = document.createElement('img');
-      qr.className = 'qr';
-      qr.alt = '';
-      qr.src = dataUrl;
-
-      let id;
-
-      try {
-        id = document.createElement('img');
-        id.className = 'code-img';
-        id.alt = name ? name + ' (' + code + ')' : code;
-        id.src = makeTextDataUrl(name, code);
-      } catch (error) {
-        id = document.createElement('div');
-        id.className = 'product-id';
-        id.textContent = name ? name + ' (' + code + ')' : code;
-      }
-
-      label.appendChild(qr);
-      label.appendChild(id);
-      labels.push(label);
-    });
-
-    // تجميع الاستيكرات في صفوف (كل صف = لازقتين)
-    let row = null;
-
-    function addToRow(node) {
-      if (!row || row.children.length >= LABELS_PER_ROW) {
-        row = document.createElement('div');
-        row.className = 'label-row';
-        fragment.appendChild(row);
-      }
-      row.appendChild(node);
-    }
-
-    labels.forEach(function(label) {
-      addToRow(label);
-
-      if (DUPLICATE_IN_ROW) {
-        for (let k = 1; k < LABELS_PER_ROW; k++) addToRow(label.cloneNode(true));
-      }
-    });
-
-    container.appendChild(fragment);
+  try {
+    const row = makeRows(sampleList())[0];
+    const rowPx = cfg.pageW * 96 / 25.4;
+    row.style.zoom = Math.min(2.5, ($('preview').clientWidth - 28) / rowPx) || 1;
+    $('preview').replaceChildren(row);
+  } catch (e) {
+    $('preview').textContent = 'تعذر عمل المعاينة (الكود طويل جدًا؟).';
   }
+}
 
-  function waitForImages() {
-    const images = Array.from($('labels').querySelectorAll('img'));
-
-    return Promise.all(images.map(function(img) {
-      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-
-      return new Promise(function(resolve, reject) {
-        img.addEventListener('load', resolve, { once: true });
-        img.addEventListener('error', function() {
-          reject(new Error('تعذر تجهيز صورة الاستيكر.'));
-        }, { once: true });
-      });
-    }));
+/* ---------- الطباعة ---------- */
+async function printList(list) {
+  if (!list.length) return;
+  try {
+    $('labels').replaceChildren(...makeRows(list));
+    await Promise.all(Array.from($('labels').querySelectorAll('img'), img => img.decode()));
+    window.print();
+  } catch (e) {
+    message('تعذر تجهيز الطباعة. تأكد من الإنترنت وطول الكود.', 'error');
   }
+}
 
-  $('printButton').addEventListener('click', async function() {
-    if (printing) return;
+/* ---------- Excel والقائمة ---------- */
+function parseWorkbook(wb) {
+  const sheet = wb.SheetNames.find(n => n.trim().toLowerCase() === 'qrcode');
+  if (!sheet) throw ['الشيت "QRCode" غير موجود في الملف.'];
+  const ws = wb.Sheets[sheet];
+  if (!ws['!ref']) throw ['الشيت "QRCode" فاضي.'];
+  const start = XLSX.utils.decode_range(ws['!ref']).s.r;
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, blankrows: true });
+  const head = (rows[0] || []).map(c => String(c).toLowerCase().replace(/\s+/g, ''));
+  const codeCol = head.indexOf('productcode'), nameCol = head.indexOf('productname');
+  if (codeCol < 0 || nameCol < 0) throw ['لازم العمودين ProductCode و ProductName.'];
 
-    const selected = selectedItems();
-    if (selected.length === 0) return;
-
-    printing = true;
-    $('printButton').disabled = true;
-    $('printButton').textContent = 'جارٍ تجهيز الطباعة...';
-    showMessage('printMessage', 'جارٍ تجهيز ' + selected.length + ' QR...', 'info');
-
-    try {
-      buildLabels(selected);
-      await waitForImages();
-
-      clearMessage('printMessage');
-      window.print();
-    } catch (error) {
-      showMessage('printMessage', error && error.message ? error.message : 'تعذر تجهيز الطباعة.', 'error');
-    } finally {
-      printing = false;
-      $('printButton').disabled = false;
-      updateSelection();
-    }
+  const errors = [], result = [], seen = new Map();
+  rows.slice(1).forEach((row, i) => {
+    const code = String(row[codeCol] ?? '').trim();
+    const name = String(row[nameCol] ?? '').trim().replace(/\s+/g, ' ');
+    const no = start + i + 2;
+    if (!code && !name) return;
+    if (!code) return errors.push('الصف ' + no + ': ProductCode فاضي.');
+    const key = code.toLowerCase();
+    if (seen.has(key)) return errors.push('الصف ' + no + ': الكود "' + code + '" مكرر (الصف ' + seen.get(key) + ').');
+    seen.set(key, no);
+    result.push({ code: code, name: name });
   });
+  if (errors.length) throw errors;
+  if (!result.length) throw ['الشيت مفيهوش أكواد منتجات.'];
+  return result;
+}
+
+const boxes = () => Array.from($('codesList').querySelectorAll('input'));
+function selected() { return boxes().filter(b => b.checked).map(b => items[b.value]); }
+
+function updateSelection() {
+  const n = selected().length;
+  $('selectAll').checked = n > 0 && n === items.length;
+  $('selectAll').indeterminate = n > 0 && n < items.length;
+  $('printButton').textContent = 'طباعة QRCode (' + n + ')';
+  $('printButton').classList.toggle('hidden', !n);
+  drawPreview();
+}
+
+function renderList() {
+  $('codesList').replaceChildren(...items.map((item, i) => {
+    const row = document.createElement('label');
+    row.className = 'code-item';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = i;
+    const text = document.createElement('span');
+    const code = document.createElement('b');
+    code.textContent = item.code;
+    const name = document.createElement('small');
+    name.textContent = item.name;
+    text.append(code, name);
+    row.append(box, text);
+    return row;
+  }));
+  $('listCard').classList.toggle('hidden', !items.length);
+  updateSelection();
+}
+
+$('fileInput').addEventListener('change', async () => {
+  items = [];
+  renderList();
+  message('');
+  const file = $('fileInput').files[0];
+  if (!file) return;
+  try {
+    items = parseWorkbook(XLSX.read(await file.arrayBuffer(), { type: 'array' }));
+    renderList();
+    message('الملف سليم. تم العثور على ' + items.length + ' كود.', 'success');
+  } catch (e) {
+    message(Array.isArray(e) ? e.slice(0, 60).join('\n') : 'تعذر قراءة الملف أو تحميل مكتبة Excel.', 'error');
+  }
+});
+
+$('templateButton').addEventListener('click', () => {
+  if (typeof XLSX === 'undefined') return message('تعذر تحميل مكتبة Excel.', 'error');
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([['ProductCode', 'ProductName']]);
+  ws['!cols'] = [{ wch: 24 }, { wch: 36 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'QRCode');
+  XLSX.writeFile(wb, 'qrcode-template.xlsx');
+});
+
+$('selectAll').addEventListener('change', () => {
+  boxes().forEach(b => b.checked = $('selectAll').checked);
+  updateSelection();
+});
+$('codesList').addEventListener('change', updateSelection);
+$('printButton').addEventListener('click', () => printList(selected()));
+$('testButton').addEventListener('click', () => printList(sampleList()));
+$('resetButton').addEventListener('click', () => {
+  cfg = Object.assign({}, DEFAULTS);
+  buildForm();
+  apply();
+});
+
+buildForm();
+apply();
 </script>
 </body>
 </html>

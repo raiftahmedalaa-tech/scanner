@@ -10,8 +10,11 @@
       --primary:#2563eb; --primary-dark:#1d4ed8; --bg:#f3f6fb; --text:#172033; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --err:#b91c1c;
 
       /* مقاس الاستيكر: عدّل من هنا بس */
-      --label-w: 35mm;
-      --label-h: 24mm;
+      --row-w: 61mm;        /* عرض الصف كله (الاتنين لازقات + الفراغ) = Width في إعدادات الطابعة */
+      --label-w: 29mm;      /* عرض اللازقة الواحدة */
+      --label-h: 24mm;      /* ارتفاع اللازقة */
+      --gap: 3mm;           /* الفراغ بين اللازقتين */
+      --side-margin: 0mm;   /* فراغ من حافة الصف الشمال لحد أول لازقة */
       --qr-size: 14.5mm;
       --id-font: 11pt;
       --text-w: 25mm;      /* عرض صورة النص (لازم يساوي TEXT_W_MM) */
@@ -62,16 +65,18 @@
     .code-img { display:block; width:var(--text-w); height:var(--text-h); flex:0 0 var(--text-h); image-rendering:pixelated; image-rendering:crisp-edges; }
     .product-id { width:var(--text-w); max-height:9mm; overflow:hidden; direction:ltr; font-family:'Arial Black',Arial,sans-serif; font-size:var(--id-font); font-weight:900; line-height:1.1; overflow-wrap:anywhere; }
 
-    @page { size: 35mm 25mm; margin: 0; }
+    @page { size: 61mm 25mm; margin: 0; }  /* لازم = عرض الصف × ارتفاعه */
+
+    .label-row { display:flex; flex-direction:row; direction:ltr; justify-content:flex-start; align-items:flex-start; width:var(--row-w); height:var(--label-h); padding-left:var(--side-margin); gap:var(--gap); }
+    .label-row .label { flex:0 0 var(--label-w); }
 
     @media print {
-      /* direction:ltr مهم: الصفحة RTL فكان الاستيكر بيلزق في اليمين لو الورق أعرض منه */
-      html, body { direction:ltr !important; display:block !important; width:var(--label-w) !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+      html, body { direction:ltr !important; display:block !important; width:var(--row-w) !important; min-width:0 !important; min-height:0 !important; margin:0 !important; padding:0 !important; background:#fff !important; }
       .no-print { display:none !important; }
-      #labels { direction:ltr !important; display:block !important; width:var(--label-w) !important; margin:0 !important; padding:0 !important; }
-      .label { margin:0 auto !important; border:0 !important; break-after:page; page-break-after:always; }
-      .label { transform:translate(calc(-1 * var(--nudge-left)), var(--nudge-down)); }
-      .label:last-child { break-after:auto; page-break-after:auto; }
+      #labels { direction:ltr !important; display:block !important; width:var(--row-w) !important; margin:0 !important; padding:0 !important; }
+      .label-row { margin:0 !important; break-after:page; page-break-after:always; break-inside:avoid; page-break-inside:avoid; transform:translate(calc(-1 * var(--nudge-left)), var(--nudge-down)); }
+      .label-row:last-child { break-after:auto; page-break-after:auto; }
+      .label { margin:0 !important; border:0 !important; }
     }
   </style>
 </head>
@@ -128,6 +133,11 @@
 
   const QR_ERROR_LEVEL = 'M';
   const QR_MARGIN_MODULES = 2;
+
+  // 2 = لازقتين في الصف. 1 = لازقة واحدة (اليسار)
+  const LABELS_PER_ROW = 2;
+  // true = نفس المنتج يتطبع على اللازقتين (واحدة لكل لازقة)، false = كل لازقة منتج مختلف
+  const DUPLICATE_IN_ROW = false;
 
   let items = [];
   let printing = false;
@@ -495,6 +505,7 @@
     container.replaceChildren();
 
     const fragment = document.createDocumentFragment();
+    const labels = [];
 
     selected.forEach(function(item) {
       const code = item.code;
@@ -532,7 +543,27 @@
 
       label.appendChild(qr);
       label.appendChild(id);
-      fragment.appendChild(label);
+      labels.push(label);
+    });
+
+    // تجميع الاستيكرات في صفوف (كل صف = لازقتين)
+    let row = null;
+
+    function addToRow(node) {
+      if (!row || row.children.length >= LABELS_PER_ROW) {
+        row = document.createElement('div');
+        row.className = 'label-row';
+        fragment.appendChild(row);
+      }
+      row.appendChild(node);
+    }
+
+    labels.forEach(function(label) {
+      addToRow(label);
+
+      if (DUPLICATE_IN_ROW) {
+        for (let k = 1; k < LABELS_PER_ROW; k++) addToRow(label.cloneNode(true));
+      }
     });
 
     container.appendChild(fragment);
